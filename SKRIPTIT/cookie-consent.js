@@ -27,10 +27,10 @@
 
     var isEn = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
     var TEXT = isEn ? {
-        body: 'By using this website you accept the use of cookies. We use cookies to give you a great experience and to help our website work efficiently.',
+        body: 'We use analytics cookies (Google Analytics, Microsoft Clarity) to improve the site only if you accept them.',
         reject: 'DECLINE', accept: 'ACCEPT', settings: 'Cookie settings', label: 'Cookie consent'
     } : {
-        body: 'Käyttämällä tätä verkkosivustoa hyväksyt evästeiden käytön. Käytämme evästeitä tarjotaksemme sinulle erinomaisen kokemuksen ja auttaaksemme verkkosivustoamme toimimaan tehokkaasti.',
+        body: 'Käytämme analytiikkaevästeitä (Google Analytics, Microsoft Clarity) sivuston kehittämiseen vain, jos hyväksyt ne.',
         reject: 'HYLKÄÄ', accept: 'HYVÄKSY', settings: 'Evästeasetukset', label: 'Evästeasetukset'
     };
 
