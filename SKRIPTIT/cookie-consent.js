@@ -25,6 +25,16 @@
     var GA_ID = attr('data-ga');
     var CLARITY_IDS = attr('data-clarity').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 
+    // Seuranta ladataan VAIN tuotantodomaineilla (whitelist). Lokaali testaus (localhost, 127.0.0.1,
+    // file://), Cloudflare-tunnelit (*.trycloudflare.com) ja github.io eivät lähetä mitään GA:han/Clarityyn.
+    // Banneri näkyy silti normaalisti, jotta sen toimintaa voi testata.
+    var PRODUCTION_HOSTS = [
+        'iivarikortesoja.media', 'www.iivarikortesoja.media',
+        'satakuntavalokuvaus.com', 'www.satakuntavalokuvaus.com'
+    ];
+    var IS_PRODUCTION = location.protocol === 'https:' &&
+        PRODUCTION_HOSTS.indexOf((location.hostname || '').toLowerCase()) !== -1;
+
     var isEn = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
     var TEXT = isEn ? {
         body: 'We use analytics cookies (Google Analytics, Microsoft Clarity) to improve the site only if you accept them.',
@@ -78,6 +88,10 @@
 
     function loadTrackers() {
         if (trackersLoaded) return;
+        if (!IS_PRODUCTION) {
+            if (window.console) console.info('[cookie-consent] Testiympäristö (' + (location.hostname || location.protocol) + '): seurantaa ei ladata.');
+            return;
+        }
         trackersLoaded = true;
         loadGA();
         loadClarity();

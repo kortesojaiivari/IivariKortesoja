@@ -9,8 +9,10 @@
     if (file === 'keskenkotisivu.html') file = 'index.html';
     if (file === 'keskenlisatietoja.html') file = 'varaa-tuotanto.html';
     const known = PAGES.indexOf(decodeURIComponent(file)) !== -1;
-    if (isEN) return '/' + (known ? file : '');
-    return '/en/' + (known ? file : '');
+    // Etusivu linkitetään juureen (/ ja /en/), jotta osoite vastaa canonical-osoitetta
+    const tgt = known && file !== 'index.html' ? file : '';
+    if (isEN) return '/' + tgt;
+    return '/en/' + tgt;
   }
   const P = isEN ? '/en' : '';
   const L = isEN
@@ -20,7 +22,7 @@
   const headerHTML = `
     <header id="site-header" role="banner" aria-label="${L.aria}">
       <nav aria-label="${L.aria}">
-        <a href="${P}/index.html">${L.home}</a>
+        <a href="${P}/">${L.home}</a>
         <a href="${P}/varaa-tuotanto.html">${L.book}</a>
         <a href="${P}/Valokuvaus.html">${L.photo}</a>
         <a href="${P}/Yhteystiedot.html">${L.contact}</a>

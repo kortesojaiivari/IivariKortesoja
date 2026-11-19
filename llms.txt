@@ -5,7 +5,7 @@
 ## Palvelut
 - Videotuotanto: yritysvideot, haastattelut, tapahtumat ja taltioinnit
 - Valokuvaus: hääkuvaus, hautajais- ja muistotilaisuuskuvaus, valmistujais- ja juhlakuvaus, yrityskuvaus
-- Ilmakuvaus: drone-video ja -valokuvat
+- Ilmakuvaus: drone-video ja -valokuvat sekä alueen digitaalinen skannaus 3D-mallinnukseksi
 - Superäly-kääntäminen ja tekstitys videoille
 
 ## Hinnat
@@ -20,6 +20,8 @@
 - Yksityisten ihmisten valokuvaus Satakunnassa: https://satakuntavalokuvaus.com/
 
 ## English
+Iivari Kortesoja (sole trader IivariKortesoja, Business ID 3591660-9) is an audiovisual entrepreneur based in Kankaanpää, Satakunta, Finland, offering video production, photography, drone filming and 3D modelling from drone scans, and Super Intelligence video translation and subtitling.
+
 - [Home](https://iivarikortesoja.media/en/)
 - [Book a production](https://iivarikortesoja.media/en/varaa-tuotanto.html)
 - [Photography and prices](https://iivarikortesoja.media/en/Valokuvaus.html)
