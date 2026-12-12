@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,">
+<title>&#8203;</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; background: #000;
+    overscroll-behavior: none; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: default; }
+  body { position: fixed; inset: 0; }
+  canvas { display: block; position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; height: 100dvh !important; outline: none; }
+  #cd { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; z-index: 2;
+    color: #fff; font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 200;
+    font-size: min(46vh, 34vw); font-size: min(46dvh, 34vw); line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
+  #cd.off { display: none; }
+  #cd span { display: block; transform-origin: 50% 50%; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./SKRIPTIT/three/build/three.module.js",
+  "three/addons/": "./SKRIPTIT/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="cd"><span id="cdn"></span></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ---------- Perusasetukset ----------
+const MODEL_URL = './MEDIA/onnenpyora.glb';
+const DESIGN_ASPECT = 956 / 440;          // iPhone 16 Pro Max vaaka (~2.17:1)
+const WHEEL_R = 3.97658;                  // pyorän säde (m), mitattu glb:stä
+// Mustat sektorit pyörän paikallisessa XZ-kulmassa (asteina, atan2(z,x)), mitattu glb:n verteksistä
+const BLACK = [[-136.6, -92.8], [-48.7, -2.2], [43.0, 87.2], [131.1, 177.6]];
+const DEG = Math.PI / 180;
+
+const cdEl = document.getElementById('cd');
+const cdNum = document.getElementById('cdn');
+cdNum.textContent = ''; // musta ruutu latauksen ajan
+
+// ---------- Renderer ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 600);
+
+// ---------- Proseduraalinen taivas (EEVEE-tyylinen HDRI-korvike: sininen taivas + pehmeät pilvet) ----------
+const HORIZON = new THREE.Color(0.80, 0.86, 0.94);
+function makeSky() {
+  const W = 1024, H = 512;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d'); const img = ctx.createImageData(W, H); const d = img.data;
+  // periodinen value-noise
+  const P = 64, rnd = new Float32Array(P * P);
+  let s = 1337; for (let i = 0; i < rnd.length; i++) { s = (s * 16807) % 2147483647; rnd[i] = s / 2147483647; }
+  const noise = (x, y, per) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const g = (a, b) => rnd[(((a % per) + per) % per) + (((b % P) + P) % P) * P];
+    const a = g(xi, yi), b = g(xi + 1, yi), cc = g(xi, yi + 1), dd = g(xi + 1, yi + 1);
+    return a + (b - a) * u + (cc - a) * v + (a - b - cc + dd) * u * v;
+  };
+  const fbm = (x, y) => { let t = 0, amp = 0.5, f = 1; for (let o = 0; o < 5; o++) { t += amp * noise(x * f, y * f, 8 * f); amp *= 0.5; f *= 2; } return t; };
+  const zen = [0.20, 0.40, 0.80], hor = [HORIZON.r, HORIZON.g, HORIZON.b], gnd = [0.62, 0.60, 0.68];
+  for (let y = 0; y < H; y++) {
+    const e = (0.5 - (y + 0.5) / H) * Math.PI; // korkeuskulma
+    for (let x = 0; x < W; x++) {
+      let r, g, b;
+      if (e >= 0) {
+        const t = Math.pow(Math.min(1, e / (Math.PI / 2)), 0.55);
+        r = hor[0] + (zen[0] - hor[0]) * t; g = hor[1] + (zen[1] - hor[1]) * t; b = hor[2] + (zen[2] - hor[2]) * t;
+        const cl = fbm(x / W * 8, y / H * 6);
+        let k = Math.min(1, Math.max(0, (cl - 0.48) / 0.22));
+        k = k * k * (3 - 2 * k) * Math.min(1, e / 0.12) * (1 - Math.max(0, (e - 1.1) / 0.5));
+        r += (1.0 - r) * k * 0.9; g += (1.0 - g) * k * 0.9; b += (1.0 - b) * k * 0.9;
+      } else {
+        const t = Math.min(1, -e / 0.25);
+        r = hor[0] + (gnd[0] - hor[0]) * t; g = hor[1] + (gnd[1] - hor[1]) * t; b = hor[2] + (gnd[2] - hor[2]) * t;
+      }
+      const i = (y * W + x) * 4;
+      d[i] = Math.pow(r, 1 / 2.2) * 255; d[i + 1] = Math.pow(g, 1 / 2.2) * 255; d[i + 2] = Math.pow(b, 1 / 2.2) * 255; d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const skyTex = makeSky();
+scene.background = skyTex;
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromEquirectangular(skyTex).texture;
+scene.environmentIntensity = 1.0;
+scene.fog = new THREE.Fog(HORIZON.clone().convertSRGBToLinear ? HORIZON : HORIZON, 55, 150);
+
+// ---------- Valot ----------
+const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x8a8296, 0.35);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff4e6, 2.4);
+sun.position.set(-14, 26, 18);
+sun.target.position.set(0, 0, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc = sun.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 80;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+// ---------- Tila ----------
+let wheel = null, wheelMeshes = [], WC = new THREE.Vector3(-7.15675, -0.158, 6.35824);
+let PSI = 0; // osoittimen maailmakulma (rad), (x,z)-tasossa
+let theta = 0; // pyörän kiertokulma
+let state = 'loading'; // loading | idle | countdown | spinning | stopped
+let plan = null, shots = [], spinStart = 0, cdStart = 0, stopAt = 0, idleStart = 0;
+let pendingSpin = false;
+let manualTime = null;
+const now = () => manualTime !== null ? manualTime : performance.now() / 1000;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const ease = (x) => { x = clamp(x, 0, 1); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+const mod = (a, n) => ((a % n) + n) % n;
+
+// ---------- Pyöritysprofiili: kiihdytys -> tasainen huippuvauhti -> pitkä jarrutus, rigattu mustalle ----------
+const DEC_P = 2.4;
+function makePlan(theta0) {
+  const T = rand(35, 60);
+  const ta = rand(1.4, 2.0);
+  const td = rand(14, 20);
+  const tc = T - ta - td;
+  const K = ta * 0.5 + tc + td / (DEC_P + 1);
+  // kohde: satunnainen musta sektori, satunnainen kohta sen sisällä (välillä lähellä rajaa, aina selvästi mustalla)
+  const si = Math.floor(Math.random() * 4);
+  const [a, b] = BLACK[si];
+  const w = b - a;
+  let offDeg;
+  if (Math.random() < 0.35) { const m = rand(4.0, 7.5); offDeg = Math.random() < 0.5 ? m : w - m; }
+  else offDeg = rand(9, w - 9);
+  const targetLocal = (a + offDeg) * DEG;
+  const base = mod(targetLocal - PSI - theta0, Math.PI * 2);
+  const wDesired = rand(7.0, 8.6);
+  const k = Math.max(1, Math.round((wDesired * K - base) / (Math.PI * 2)));
+  const delta = base + k * Math.PI * 2;
+  const wMax = delta / K;
+  return { T, ta, td, tc, K, wMax, delta, theta0, targetLocalDeg: a + offDeg, sector: si, offDeg, sectorWidth: w };
+}
+function thetaAt(p, t) {
+  const { ta, tc, td, wMax, T, theta0 } = p;
+  if (t <= 0) return theta0;
+  if (t < ta) { const u = t / ta; return theta0 + wMax * ta * (u * u * u - u * u * u * u / 2); }
+  if (t < ta + tc) return theta0 + wMax * (ta / 2 + (t - ta));
+  if (t < T) { const u = (t - ta - tc) / td; return theta0 + wMax * (ta / 2 + tc + td * (1 - Math.pow(1 - u, DEC_P + 1)) / (DEC_P + 1)); }
+  return theta0 + p.delta;
+}
+
+// ---------- Kamerat ----------
+const SET_C = new THREE.Vector3(0.3, -0.4, 4.4);
+function fovFor(vfov) { // suunniteltu 2.17:1 vaakaruudulle; kapeammilla ruuduilla säilytetään vaakarajaus
+  const asp = camera.aspect;
+  if (asp >= DESIGN_ASPECT) return vfov;
+  const h = 2 * Math.atan(Math.tan(vfov * DEG / 2) * DESIGN_ASPECT);
+  return 2 * Math.atan(Math.tan(h / 2) / asp) / DEG;
+}
+function tvZoom(s, z) { // lopun lahikuva: vahva zoomaus tulokseen
+  if (!z) return null;
+  return z.f0 + (z.f1 - z.f0) * ease((s - z.t0) / z.dur);
+}
+// Muut leikkaukset: rento, tasainen ~5 % zoomaus koko otoksen ajan (in-pointista out-pointiin)
+function gentleZoom(fov, s, D, dir, amount = 0.05) {
+  const u = (isFinite(D) && D > 0) ? clamp(s / D, 0, 1) : 0;
+  const k = dir === 'in' ? 1 - amount * u : 1 + amount * u;
+  return fov * k;
+}
+function zoomDir(opts = {}) { return opts.dir ? opts.dir : (Math.random() < 0.5 ? 'in' : 'out'); }
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const SHOTS = {
+  wide() { // laaja kiertävä yleiskuva
+    const a0 = rand(0, Math.PI * 2), dir = Math.random() < 0.5 ? -1 : 1, fov = 30, zd = zoomDir();
+    return (s, D) => { const a = a0 + dir * 0.055 * s; return { pos: V(SET_C.x + Math.cos(a) * 30, 13.5, SET_C.z + Math.sin(a) * 30), look: SET_C, fov: gentleZoom(fov, s, D, zd) }; };
+  },
+  top() { // suora yläkuva, hitaasti kiertyvä ja sisään liukuva
+    const b0 = rand(0, Math.PI * 2), dir = Math.random() < 0.5 ? -1 : 1, fov = 40, zd = zoomDir();
+    return (s, D) => { const h = 16 - 3.4 * easeOut(s / D); const b = b0 + dir * 0.09 * s;
+      return { pos: V(WC.x + 0.001, WC.y + h, WC.z), look: WC, up: V(Math.cos(b), 0, Math.sin(b)), fov: gentleZoom(fov, s, D, zd) }; };
+  },
+  low() { // matala dramaattinen orbit lavan reunalta
+    const a0 = PSI + Math.PI + rand(-1.3, 1.3), dir = Math.random() < 0.5 ? -1 : 1, fov = 34, zd = zoomDir();
+    return (s, D) => { const a = a0 + dir * 0.11 * s; return { pos: V(WC.x + Math.cos(a) * 8.6, WC.y + 1.75, WC.z + Math.sin(a) * 8.6), look: V(WC.x, WC.y - 0.6, WC.z), fov: gentleZoom(fov, s, D, zd) }; };
+  },
+  high() { // keskilaaja kulmakuva pyörän yltä
+    const a0 = rand(0, Math.PI * 2), dir = Math.random() < 0.5 ? -1 : 1, fov = 36, zd = zoomDir();
+    return (s, D) => { const a = a0 + dir * 0.045 * s; return { pos: V(WC.x + Math.cos(a) * 9.2, WC.y + 7.2, WC.z + Math.sin(a) * 9.2), look: WC, fov: gentleZoom(fov, s, D, zd) }; };
+  },
+  tele() { // pitkä polttoväli sohvalavalta pyörää kohti
+    const p = V(6.2, 4.4, 1.6), fov = 24, zd = zoomDir(), sway = rand(0, 6);
+    return (s, D) => ({ pos: V(p.x, p.y + 0.15 * Math.sin(s * 0.4 + sway), p.z + 0.3 * Math.sin(s * 0.25 + sway)), look: WC, fov: gentleZoom(fov, s, D, zd) });
+  },
+  crane() { // nosturi: matalalta ylös
+    const a0 = rand(0, Math.PI * 2), dir = Math.random() < 0.5 ? -1 : 1, fov = 40, zd = zoomDir();
+    return (s, D) => { const u = ease(s / D); const a = a0 + dir * 0.06 * s; const r = 9.5 - 1.5 * u;
+      return { pos: V(WC.x + Math.cos(a) * r, WC.y + 0.6 + 7.4 * u, WC.z + Math.sin(a) * r), look: WC, fov: gentleZoom(fov, s, D, zd) }; };
+  },
+};
+function closeupShot() { // tiivis lähikuva osoittimeen, pyörän sisäpuolelta reunaa kohti
+  const d = V(Math.cos(PSI), 0, Math.sin(PSI)), t = V(-Math.sin(PSI), 0, Math.cos(PSI));
+  const side = rand(-0.25, 0.25);
+  const zoom = { f0: 55, f1: 36, t0: 0, dur: 1.15 };
+  return (s) => {
+    const u = easeOut(s / 12);
+    const back = 4.3 - 0.8 * u, hgt = 3.1 - 0.55 * u;
+    const pos = WC.clone().addScaledVector(d, WHEEL_R - back).addScaledVector(t, side).add(V(0, hgt, 0));
+    const look = WC.clone().addScaledVector(d, WHEEL_R - 1.05).add(V(0, -0.05, 0));
+    return { pos, look, fov: tvZoom(s, zoom) };
+  };
+}
+function buildShots(p) {
+  const list = [];
+  const tcu = p.T - rand(6.5, 8.5);
+  let t = 0, prev = 'high';
+  list.push({ type: 'high', start: 0, dur: Math.max(p.ta + 1.3, rand(4.8, 6.0)), fn: SHOTS.high() });
+  t = list[0].dur;
+  while (t < tcu) {
+    let dur = rand(3.5, 6.5);
+    if (tcu - (t + dur) < 2.5) dur = tcu - t;
+    if (dur < 2.5) { list[list.length - 1].dur += dur; t += dur; break; }
+    const type = pick(Object.keys(SHOTS).filter(k => k !== prev));
+    list.push({ type, start: t, dur, fn: SHOTS[type]() });
+    prev = type; t += dur;
+  }
+  list.push({ type: 'closeup', start: tcu, dur: Infinity, fn: closeupShot() });
+  return list;
+}
+let idleShot = null;
+function applyCam(c) {
+  camera.position.copy(c.pos);
+  camera.up.copy(c.up || V(0, 1, 0));
+  camera.lookAt(c.look);
+  const f = fovFor(c.fov);
+  if (Math.abs(camera.fov - f) > 1e-4) { camera.fov = f; camera.updateProjectionMatrix(); }
+}
+
+// ---------- Mallin lataus ----------
+const ptrMat = new THREE.MeshPhysicalMaterial({ color: 0xe3101c, roughness: 0.22, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.08 });
+function addPointer() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0); shape.lineTo(-0.34, 0.8); shape.lineTo(0.34, 0.8); shape.lineTo(0, 0);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 3 });
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, ptrMat);
+  m.castShadow = true; m.receiveShadow = true;
+  const d = V(Math.cos(PSI), 0, Math.sin(PSI));
+  m.position.copy(WC).addScaledVector(d, WHEEL_R - 0.32); m.position.y = -0.09 + 0.03;
+  m.rotation.y = Math.atan2(-Math.cos(PSI), -Math.sin(PSI));
+  scene.add(m);
+}
+const byName = (root, n) => { let r = null; const sn = n.replace(/[\[\]\.:\/]/g, ''); root.traverse(o => { if (!r && (o.userData?.name === n || o.name === n || o.name === sn)) r = o; }); return r; };
+
+new GLTFLoader().load(MODEL_URL, (gltf) => {
+  const root = gltf.scene;
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  root.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(mt => { if (mt.map) mt.map.anisotropy = maxAniso; });
+    }
+  });
+  const floor = byName(root, 'RUUTULATTIA.001');
+  if (floor) { // laajennetaan lattiaa samalla ruutukoolla, jotta reunat eivät näy laajoissa kuvissa
+    floor.scale.multiplyScalar(4);
+    floor.traverse(o => { if (o.isMesh) { o.castShadow = false; const m = o.material; if (m.map) { m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.repeat.set(4, 4); m.map.needsUpdate = true; } m.roughness = 0.06; m.envMapIntensity = 0.9; } });
+  }
+  wheel = byName(root, 'Circle.004');
+  scene.add(root);
+  root.updateMatrixWorld(true);
+  wheelMeshes = []; wheel.traverse(o => { if (o.isMesh) { wheelMeshes.push(o); o.castShadow = false; } });
+  const bb = new THREE.Box3().setFromObject(wheel);
+  WC.set(wheel.position.x, bb.max.y, wheel.position.z);
+  // Osoitin pyörän ulkosivulle (poispäin setin keskeltä)
+  const mid = V(-0.6126, 0, 1.6758);
+  PSI = Math.atan2(WC.z - mid.z, WC.x - mid.x);
+  addPointer();
+  theta = rand(0, Math.PI * 2);
+  wheel.rotation.y = theta;
+  idleShot = SHOTS.wide(); idleStart = now();
+  state = 'idle';
+  if (!pendingSpin) cdEl.classList.add('off');
+  if (pendingSpin && now() - cdStart >= 5) startSpin();
+}, undefined, (e) => console.error('glb', e));
+
+// ---------- Käynnistys: 5 s musta ruutu + countdown ----------
+let wakeLock = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {} }
+function trigger() {
+  if (state === 'countdown' || state === 'spinning' || pendingSpin) return;
+  keepAwake();
+  cdStart = now();
+  pendingSpin = true;
+  if (state !== 'loading') state = 'countdown';
+  cdNum.textContent = '5';
+  cdEl.classList.remove('off');
+}
+function startSpin() {
+  pendingSpin = false;
+  plan = makePlan(theta);
+  shots = buildShots(plan);
+  spinStart = now();
+  state = 'spinning';
+  cdNum.textContent = '';
+  cdEl.classList.add('off');
+}
+window.addEventListener('pointerdown', (e) => { e.preventDefault(); trigger(); }, { passive: false });
+window.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
+window.addEventListener('gesturestart', (e) => e.preventDefault());
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') { e.preventDefault(); trigger(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state === 'spinning') keepAwake(); });
+
+function onResize() {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.fov = 0; // pakotetaan uusi fov
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
+
+// ---------- Silmukka ----------
+let lastCam = null;
+function frame() {
+  const t = now();
+  if (pendingSpin) {
+    const e = t - cdStart;
+    const n = 5 - Math.floor(e);
+    if (e < 5) {
+      const txt = String(n);
+      if (cdNum.textContent !== txt) cdNum.textContent = txt;
+      const f = e - Math.floor(e);
+      cdNum.style.transform = 'scale(' + (1.06 - 0.06 * easeOut(f * 2.5)) + ')';
+      cdNum.style.opacity = String(f > 0.85 ? 1 - (f - 0.85) / 0.15 * 0.6 : 1);
+    } else {
+      cdNum.textContent = '';
+      if (state !== 'loading') startSpin();
+    }
+  }
+  if (!wheel) return;
+  let c = null;
+  if (state === 'spinning' || state === 'stopped') {
+    const s = t - spinStart;
+    theta = thetaAt(plan, s);
+    if (state === 'spinning' && s >= plan.T) { state = 'stopped'; stopAt = t; }
+    let sh = shots[0];
+    for (const x of shots) if (s >= x.start) sh = x;
+    c = sh.fn(Math.min(s - sh.start, sh.type === 'closeup' ? (plan.T - sh.start) + 3.5 : 1e9), sh.dur);
+  } else if (state === 'idle' || state === 'countdown') {
+    c = idleShot(t - idleStart, 60);
+  }
+  wheel.rotation.y = theta;
+  if (c) applyCam(c);
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(frame);
+
+// ---------- Testikoukut (eivät näy käyttäjälle) ----------
+const ray = new THREE.Raycaster();
+function sectorAtPointer() {
+  wheel.rotation.y = theta; wheel.updateMatrixWorld(true);
+  const d = V(Math.cos(PSI), 0, Math.sin(PSI));
+  const o = WC.clone().addScaledVector(d, WHEEL_R - 0.5); o.y = 5;
+  ray.set(o, V(0, -1, 0));
+  const hit = ray.intersectObjects(wheelMeshes, false)[0];
+  return hit ? hit.object.material.name : null;
+}
+window.__wheel = {
+  ready: () => !!wheel,
+  state: () => state,
+  simulate(n = 20) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const p = makePlan(rand(0, 1000));
+      theta = thetaAt(p, p.T);
+      let maxJump = 0, prev = thetaAt(p, 0), mono = true;
+      for (let s = 1 / 60; s <= p.T + 0.5; s += 1 / 60) { const v = thetaAt(p, s); maxJump = Math.max(maxJump, v - prev); if (v < prev - 1e-9) mono = false; prev = v; }
+      const sb = shotsDebug(p);
+      out.push({ T: +p.T.toFixed(2), wMax: +p.wMax.toFixed(3), revs: +(p.delta / (2 * Math.PI)).toFixed(2), sector: p.sector, offDeg: +p.offDeg.toFixed(1), width: +p.sectorWidth.toFixed(1), mat: sectorAtPointer(), mono, maxStepDeg: +(maxJump / DEG).toFixed(2), shots: sb });
+    }
+    return out;
+  },
+  seek(spinT, forcePlan) { // asettaa testiajan pyöräytyksen sisällä
+    manualTime = 1000;
+    if (!plan || forcePlan) { plan = makePlan(theta); shots = buildShots(plan); }
+    spinStart = manualTime - spinT; state = spinT >= plan.T ? 'stopped' : 'spinning';
+    pendingSpin = false; cdEl.classList.add('off');
+    frame();
+    return { T: plan.T, shot: shots.filter(x => spinT >= x.start).pop().type, mat: sectorAtPointer() };
+  },
+  forceShot(type, s = 2) { manualTime = 1000; const fn = type === 'closeup' ? closeupShot() : SHOTS[type](); state = 'test'; cdEl.classList.add('off'); const c = fn(s, 6); applyCam(c); renderer.render(scene, camera); },
+
+  profile() { // nopeusprofiili: kiihdytys, huippuvauhti
+    const out = [];
+    for (let i = 0; i < 25; i++) {
+      const p = makePlan(rand(0, 1000));
+      const dt = 1 / 240; let reach = null, peak = 0;
+      for (let t = dt; t <= p.T; t += dt) {
+        const v = (thetaAt(p, t) - thetaAt(p, t - dt)) / dt;
+        peak = Math.max(peak, v);
+      }
+      // aika jolloin saavutetaan 99 % huipusta
+      for (let t = dt; t <= p.ta + 0.01; t += dt) { const v = (thetaAt(p, t) - thetaAt(p, t - dt)) / dt; if (v >= 0.99 * p.wMax) { reach = t; break; } }
+      out.push({ T: p.T, ta: p.ta, reach, wMax: p.wMax, tc: p.tc, td: p.td });
+    }
+    return out;
+  },
+  zoomTrace() { // jokaisen leikkauksen fov alussa, keskella, lopussa
+    const p = makePlan(0); const sh = buildShots(p); const res = [];
+    for (const x of sh) {
+      const D = isFinite(x.dur) ? x.dur : 8;
+      const f = (u) => x.fn(u, isFinite(x.dur) ? x.dur : Infinity).fov;
+      const n = 40, samples = [];
+      for (let k = 0; k <= n; k++) samples.push(f(D * k / n * 0.9999));
+      let maxStep = 0; for (let k = 1; k < samples.length; k++) maxStep = Math.max(maxStep, Math.abs(samples[k] - samples[k-1]) / samples[k-1]);
+      res.push({ type: x.type, dur: +D.toFixed(2), f0: +samples[0].toFixed(3), fEnd: +samples[n].toFixed(3), changePct: +((samples[n] / samples[0] - 1) * 100).toFixed(2), maxStepPct: +(maxStep * 100).toFixed(2) });
+    }
+    return res;
+  },
+  plan: () => plan,
+  trigger,
+  realtime() { manualTime = null; },
+};
+function shotsDebug(p) { return buildShots(p).map(x => x.type + '@' + x.start.toFixed(1)).join(' '); }
+</script>
+</body>
+</html>
