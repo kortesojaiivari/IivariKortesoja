@@ -23,6 +23,11 @@
     font-size: min(46vh, 34vw); font-size: min(46dvh, 34vw); line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
   #cd.off { display: none; }
   #cd span { display: block; transform-origin: 50% 50%; }
+  #pip { position: fixed; z-index: 1; pointer-events: none; opacity: 0; box-sizing: border-box;
+    top: calc(15px + env(safe-area-inset-top, 0px)); right: calc(15px + env(safe-area-inset-right, 0px));
+    height: 36vh; height: 36dvh; width: 36vh; width: 36dvh; border-radius: 12px;
+    border: 2px solid rgba(255,255,255,0.9); box-shadow: 0 6px 22px rgba(0,0,0,0.38), inset 0 0 0 1px rgba(0,0,0,0.25); }
+  #pipfade { position: absolute; inset: -2px; border-radius: 10px; opacity: 0; display: block; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -32,6 +37,7 @@
 </script>
 </head>
 <body>
+<div id="pip"><canvas id="pipfade"></canvas></div>
 <div id="cd"><span id="cdn"></span></div>
 <script type="module">
 import * as THREE from 'three';
@@ -379,8 +385,54 @@ function frame() {
   wheel.rotation.y = theta;
   if (c) applyCam(c);
   renderer.render(scene, camera);
+  renderPip(t);
 }
 renderer.setAnimationLoop(frame);
+
+// ---------- PiP: leikkaamaton, liikkumaton top-down-kuva pyorasta (ylaoikealla) ----------
+const pipEl = document.getElementById('pip');
+const pipFade = document.getElementById('pipfade');
+const pipCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
+const PIP_HALF = WHEEL_R + 1.25; // koko pyora + osoitin + hieman valkoista reunaa
+let pipShown = -1;
+function pipPlaceCamera() {
+  pipCam.left = -PIP_HALF; pipCam.right = PIP_HALF; pipCam.top = PIP_HALF; pipCam.bottom = -PIP_HALF;
+  pipCam.position.set(WC.x, WC.y + 30, WC.z);
+  pipCam.up.set(0, 0, -1);
+  pipCam.lookAt(WC.x, WC.y, WC.z);
+  pipCam.updateProjectionMatrix();
+}
+function pipAlpha(t) {
+  if (!plan || !(state === 'spinning' || state === 'stopped')) return 0;
+  const rem = plan.T - (t - spinStart);
+  if (rem > 10) return 1;
+  if (rem <= 9.4) return 0;          // 0,6 s haivytys, poissa kun jaljella <= 9,4 s
+  return (rem - 9.4) / 0.6;
+}
+function renderPip(t) {
+  const a = pipAlpha(t);
+  if (a !== pipShown) { pipEl.style.opacity = String(a > 0 ? 1 : 0); pipShown = a; }
+  if (a <= 0) { pipFade.style.opacity = '0'; return; }
+  const cv = renderer.domElement;
+  const rc = cv.getBoundingClientRect();
+  const pr = pipEl.getBoundingClientRect();
+  const x = pr.left - rc.left, y = pr.top - rc.top, w = pr.width, h = pr.height;
+  if (a < 1) { // haivytys: tallennetaan alla oleva paakuva ennen PiP-piirtoa
+    const sx = cv.width / rc.width, sy = cv.height / rc.height;
+    if (pipFade.width !== Math.round(w * sx) || pipFade.height !== Math.round(h * sy)) { pipFade.width = Math.round(w * sx); pipFade.height = Math.round(h * sy); }
+    pipFade.getContext('2d').drawImage(cv, x * sx, y * sy, w * sx, h * sy, 0, 0, pipFade.width, pipFade.height);
+    pipFade.style.opacity = String(1 - a);
+  } else pipFade.style.opacity = '0';
+  if (!pipCam.userData.placed) { pipPlaceCamera(); pipCam.userData.placed = true; }
+  const glY = rc.height - (y + h);
+  renderer.setScissorTest(true);
+  renderer.setViewport(x, glY, w, h);
+  renderer.setScissor(x, glY, w, h);
+  renderer.render(scene, pipCam);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, rc.width, rc.height);
+  renderer.setScissor(0, 0, rc.width, rc.height);
+}
 
 // ---------- Testikoukut (eivät näy käyttäjälle) ----------
 const ray = new THREE.Raycaster();
