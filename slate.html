@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Japani Slate">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="slate.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="MEDIA/slate/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="MEDIA/slate/icon-192.png">
+<title>Japani Slate</title>
+<style>
+  :root { --bg: #000; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden;
+    overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  body { position: fixed; inset: 0; background: var(--bg); transition: background-color .15s linear; }
+  body.jerry { --bg: #e30613; }
+  body.kasper { --bg: #1faa3c; }
+  body.yle { --bg: #ffd400; }
+
+  #slate { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2.2vmin;
+    padding: calc(env(safe-area-inset-top, 0px) + 2.5vmin) calc(env(safe-area-inset-right, 0px) + 3vmin)
+             calc(env(safe-area-inset-bottom, 0px) + 2.5vmin) calc(env(safe-area-inset-left, 0px) + 3vmin); }
+
+  .box { background: #fff; color: #000; border-radius: 2.2vmin; width: 100%; max-width: 1500px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-weight: 900; line-height: 1; letter-spacing: 0.01em; white-space: nowrap;
+    padding: 1.6vmin 3vmin; box-shadow: 0 0.6vmin 2vmin rgba(0,0,0,.25); }
+  #tag { font-size: 17vmin; padding-top: 2.4vmin; padding-bottom: 2.4vmin; font-variant-numeric: tabular-nums; }
+  #day { font-size: 10.5vmin; gap: 0.35em; flex-wrap: nowrap; }
+  #day .lbl { font-weight: 800; }
+
+  .btns { width: 100%; max-width: 1500px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vmin; margin-top: 1.2vmin; }
+  button { appearance: none; -webkit-appearance: none; border: 0.55vmin solid rgba(255,255,255,.85); background: rgba(0,0,0,.55);
+    color: #fff; font-family: inherit; font-weight: 900; font-size: 4.6vmin; line-height: 1.05; border-radius: 2vmin;
+    min-height: 13vmin; padding: 1.2vmin 1vmin; cursor: pointer; text-align: center; touch-action: manipulation; }
+  button .s2 { display: block; }
+  button.on { background: #fff; color: #000; border-color: #fff; box-shadow: 0 0 0 0.6vmin rgba(0,0,0,.35); }
+  body.yle button:not(.on) { background: rgba(255,255,255,.75); color: #000; border-color: #000; }
+  body.yle button.on { background: #000; color: #fff; border-color: #000; }
+  button.sync { background: #fff; color: #000; border-color: #fff; }
+  body.yle button.sync { background: #fff; color: #000; border-color: #000; }
+
+  @media (orientation: portrait) {
+    #tag { font-size: 19vw; }
+    #day { font-size: 11.5vw; flex-direction: column; gap: 0.25em; padding-top: 3vmin; padding-bottom: 3vmin; }
+    .btns { grid-template-columns: repeat(2, 1fr); gap: 3vmin; }
+    button { font-size: 7.2vw; min-height: 20vw; }
+    #slate { gap: 3.5vmin; }
+  }
+
+  #sync { position: fixed; inset: 0; background: #000; z-index: 10; display: none; touch-action: manipulation; }
+  #sync.on { display: block; }
+  #sync canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="slate">
+  <div class="box" id="tag">151226_</div>
+  <div class="box" id="day"><span class="lbl">Päivä Japanissa:</span><span id="dayval">T-22</span></div>
+  <div class="btns">
+    <button type="button" data-cam="jerry">JERRY<span class="s2">KAMERA</span></button>
+    <button type="button" data-cam="kasper">KASPER<span class="s2">KAMERA</span></button>
+    <button type="button" data-cam="yle">YLE</button>
+    <button type="button" class="sync" id="syncBtn">SYNC</button>
+  </div>
+</div>
+<div id="sync" aria-hidden="true"><canvas id="synccanvas"></canvas></div>
+
+<script>
+(function () {
+  'use strict';
+  var CAMS = {
+    jerry:  { suffix: 'DVDJERRY_',   cls: 'jerry'  },
+    kasper: { suffix: 'DVDKASPER_',  cls: 'kasper' },
+    yle:    { suffix: 'YLE-KAMERA_', cls: 'yle'    }
+  };
+  var KEY = 'japani-slate-kamera';
+  var DAY1 = Date.UTC(2027, 0, 6); // 6.1.2027 = Päivä 1
+  var selected = '';
+  var simNow = null; // only for testing via ?now=YYYY-MM-DD
+
+  var q = new URLSearchParams(location.search);
+  if (q.get('now')) { var p = q.get('now').split('-').map(Number); if (p.length === 3) simNow = new Date(p[0], p[1] - 1, p[2], 12, 0, 0); }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function tagFor(d) { return pad(d.getDate()) + pad(d.getMonth() + 1) + String(d.getFullYear()).slice(-2) + '_'; }
+  // Calendar days using UTC of the local Y/M/D -> immune to DST and time zones.
+  function dayIndex(d) { return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAY1) / 86400000); }
+  function dayText(d) { var i = dayIndex(d); return i < 0 ? 'T' + i : 'Päivä ' + (i + 1); }
+
+  var tagEl = document.getElementById('tag'), dayEl = document.getElementById('dayval');
+  function render() {
+    var now = simNow || new Date();
+    var t = tagFor(now) + (selected ? CAMS[selected].suffix : '');
+    if (tagEl.textContent !== t) tagEl.textContent = t;
+    var dv = dayText(now);
+    if (dayEl.textContent !== dv) dayEl.textContent = dv;
+    document.body.classList.remove('jerry', 'kasper', 'yle');
+    if (selected) document.body.classList.add(CAMS[selected].cls);
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-cam]'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-cam') === selected);
+    });
+    fitAll();
+  }
+
+  // Shrink text so it always fits its box (long suffixes, narrow screens).
+  function fit(el, maxPx) {
+    el.style.fontSize = '';
+    var base = parseFloat(getComputedStyle(el).fontSize);
+    var size = Math.min(base, maxPx || Infinity);
+    el.style.fontSize = size + 'px';
+    var guard = 0;
+    while (el.scrollWidth > el.clientWidth + 1 && size > 8 && guard++ < 80) { size *= 0.95; el.style.fontSize = size + 'px'; }
+    return size;
+  }
+  function fitAll() {
+    fit(tagEl);
+    var day = document.getElementById('day');
+    day.style.fontSize = '';
+    var guard = 0, size = parseFloat(getComputedStyle(day).fontSize);
+    while ((day.scrollWidth > day.clientWidth + 1) && size > 8 && guard++ < 80) { size *= 0.95; day.style.fontSize = size + 'px'; }
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-cam], button.sync'), function (b) { fit(b); });
+  }
+
+  try { var s = localStorage.getItem(KEY); if (s && CAMS[s]) selected = s; } catch (e) {}
+
+  Array.prototype.forEach.call(document.querySelectorAll('button[data-cam]'), function (b) {
+    b.addEventListener('click', function () {
+      var c = b.getAttribute('data-cam');
+      selected = (selected === c) ? '' : c;
+      try { if (selected) localStorage.setItem(KEY, selected); else localStorage.removeItem(KEY); } catch (e) {}
+      render();
+    });
+  });
+
+  // Update at midnight (and whenever the page becomes visible again).
+  function scheduleMidnight() {
+    var n = new Date();
+    var next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 1);
+    setTimeout(function () { render(); scheduleMidnight(); }, Math.max(1000, next - n));
+  }
+  scheduleMidnight();
+  setInterval(render, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
+  window.addEventListener('resize', fitAll);
+  window.addEventListener('orientationchange', function () { setTimeout(fitAll, 150); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+
+  /* ---------------- SYNC MODE ---------------- */
+  // Based on the "Audio Video Sync Test" (DJO): a left circle whose pie sweeps and turns
+  // white<->green over a 2 s cycle, a red circle on the right that flashes on every beat and fades,
+  // and a white ball that bounces and hits the timeline at "0" exactly on each beat,
+  // together with a short beep (~785 Hz, ~20-40 ms) once per second.
+  var syncEl = document.getElementById('sync'), cv = document.getElementById('synccanvas'), ctx2d = cv.getContext('2d');
+  var audioCtx = null, master = null, silentEl = null, wakeLock = null;
+  var syncActive = false, t0 = 0, perf0 = 0, nextBeat = 0, beatIndex = 0, rafId = 0, beats = [];
+  var BEEP_FREQ = 785, BEEP_LEN = 0.040, LOOKAHEAD = 0.15;
+
+  function makeSilentWavUrl() {
+    var sr = 8000, n = sr, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+
+  // Must be called from a user gesture (iOS Safari).
+  function unlockAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        audioCtx = new AC();
+        master = audioCtx.createGain(); master.gain.value = 0.9; master.connect(audioCtx.destination);
+      }
+    }
+    if (audioCtx && audioCtx.state !== 'running') { try { audioCtx.resume(); } catch (e) {} }
+    if (audioCtx) { // silent warm-up buffer
+      try { var b = audioCtx.createBuffer(1, 1, 22050), s = audioCtx.createBufferSource(); s.buffer = b; s.connect(audioCtx.destination); s.start(0); } catch (e) {}
+    }
+    // Silent looping <audio> puts iOS into the "playback" session so sound is heard
+    // even when the ring/silent switch is on.
+    if (!silentEl) {
+      silentEl = new Audio(makeSilentWavUrl());
+      silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.playsInline = true;
+    }
+    try { var pr = silentEl.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+  }
+
+  function beep(at) {
+    if (!audioCtx) return;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = BEEP_FREQ;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(1.0, at + 0.002);
+    g.gain.setValueAtTime(1.0, at + BEEP_LEN - 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + BEEP_LEN);
+    o.connect(g); g.connect(master);
+    o.start(at); o.stop(at + BEEP_LEN + 0.01);
+  }
+
+  function resizeCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    cv.width = Math.round(syncEl.clientWidth * dpr); cv.height = Math.round(syncEl.clientHeight * dpr);
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawSync(t) {
+    var W = syncEl.clientWidth, H = syncEl.clientHeight, land = W >= H;
+    var c = ctx2d;
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    var beat = t - Math.floor(t);                  // 0..1 within the current second
+    var cyc = ((t % 2) + 2) % 2;                   // 0..2 within the 2 s cycle
+    var R = land ? Math.min(H * 0.27, W * 0.15) : Math.min(W * 0.20, H * 0.14);
+    var cy = land ? H * 0.36 : H * 0.30;
+    var lx = land ? W * 0.27 : W * 0.28, rx = land ? W * 0.73 : W * 0.72;
+
+    // Left circle: pie sweep (one revolution per second) + colour fade white <-> green over 2 s.
+    var k = 0.5 - 0.5 * Math.cos(Math.PI * cyc);    // 0 = white (even seconds), 1 = green (odd seconds)
+    var col = 'rgb(' + Math.round(255 - 215 * k) + ',' + Math.round(255 - 105 * k) + ',' + Math.round(255 - 205 * k) + ')';
+    c.beginPath(); c.arc(lx, cy, R, 0, Math.PI * 2); c.fillStyle = col; c.fill();
+    // pie wedge of the other colour, sweeping clockwise from 12 o'clock
+    var other = k < 0.5 ? 'rgb(40,150,50)' : '#ffffff';
+    var ang = beat * Math.PI * 2;
+    if (ang > 0.001) {
+      c.beginPath(); c.moveTo(lx, cy); c.arc(lx, cy, R * 0.985, -Math.PI / 2, -Math.PI / 2 + ang, false); c.closePath();
+      c.fillStyle = other; c.fill();
+    }
+    // thin hand
+    c.save(); c.translate(lx, cy); c.rotate(ang);
+    c.fillStyle = k < 0.5 ? '#1f8f32' : '#ffffff';
+    c.beginPath(); c.moveTo(-R * 0.035, 0); c.lineTo(R * 0.035, 0); c.lineTo(0, -R * 0.97); c.closePath(); c.fill();
+    c.restore();
+
+    // Right red circle: bright flash on the beat, fades out in ~0.55 s.
+    var flash = beat < 0.55 ? Math.pow(1 - beat / 0.55, 1.3) : 0;
+    var rr = Math.round(40 + 215 * flash);
+    c.beginPath(); c.arc(rx, cy, R, 0, Math.PI * 2);
+    c.fillStyle = 'rgb(' + rr + ',' + Math.round(rr * 0.06) + ',' + Math.round(rr * 0.06) + ')'; c.fill();
+
+    // Timeline with ticks (no text), white ball bouncing, hits the "0" mark on every beat.
+    var ty = land ? H * 0.86 : H * 0.80;
+    var half = W * (land ? 0.44 : 0.45), cx = W / 2;
+    c.strokeStyle = '#d8c21a'; c.lineWidth = Math.max(2, H * 0.004);
+    c.beginPath(); c.moveTo(cx - half, ty); c.lineTo(cx + half, ty); c.stroke();
+    for (var i = -10; i <= 10; i++) {
+      var x = cx + half * i / 10, big = (i % 5 === 0);
+      var hgt = big ? H * 0.045 : H * 0.025;
+      c.strokeStyle = big ? '#ffffff' : '#d8c21a'; c.lineWidth = big ? Math.max(3, W * 0.006) : Math.max(2, W * 0.003);
+      c.beginPath(); c.moveTo(x, ty - hgt); c.lineTo(x, ty + hgt * 0.4); c.stroke();
+    }
+    // ball: triangle bounce, bottom exactly at integer seconds
+    var ph = beat < 0.5 ? beat * 2 : (1 - beat) * 2;  // 0 at beat, 1 at half second
+    var br = Math.min(W, H) * (land ? 0.05 : 0.045);
+    var top = cy + R + br * 1.4, bottom = ty - br - H * 0.05;
+    var by = bottom - (bottom - top) * ph;
+    c.beginPath(); c.arc(cx, by, br, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
+  }
+
+  function syncLoop() {
+    if (!syncActive) return;
+    var t;
+    if (audioCtx) {
+      // visual clock follows the audio clock, compensated for output latency
+      var lat = (audioCtx.outputLatency || audioCtx.baseLatency || 0);
+      t = audioCtx.currentTime - lat - t0;
+      while (nextBeat < audioCtx.currentTime + LOOKAHEAD) {
+        beep(nextBeat);
+        beats.push(nextBeat);
+        nextBeat += 1.0; beatIndex++;
+      }
+    } else {
+      t = (performance.now() - perf0) / 1000;
+    }
+    drawSync(t);
+    rafId = requestAnimationFrame(syncLoop);
+  }
+
+  function requestWake() {
+    try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(function (w) { wakeLock = w; w.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {}); } catch (e) {}
+  }
+  function releaseWake() { try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
+
+  var enteredAt = 0;
+  function enterSync() {
+    unlockAudio();
+    syncActive = true; beats = []; beatIndex = 0;
+    syncEl.classList.add('on');
+    resizeCanvas();
+    perf0 = performance.now();
+    if (audioCtx) { t0 = audioCtx.currentTime + 0.6; nextBeat = t0; }
+    enteredAt = performance.now();
+    requestWake();
+    try { if (syncEl.requestFullscreen && !document.fullscreenElement && !/iPhone|iPad|iPod/.test(navigator.userAgent)) syncEl.requestFullscreen().catch(function () {}); } catch (e) {}
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(syncLoop);
+  }
+  function exitSync() {
+    syncActive = false;
+    cancelAnimationFrame(rafId);
+    syncEl.classList.remove('on');
+    releaseWake();
+    if (silentEl) { try { silentEl.pause(); } catch (e) {} }
+    try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); } catch (e) {}
+  }
+  document.getElementById('syncBtn').addEventListener('click', enterSync);
+  syncEl.addEventListener('click', function () { if (performance.now() - enteredAt > 600) exitSync(); });
+  window.addEventListener('resize', function () { if (syncActive) resizeCanvas(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && syncActive) requestWake(); });
+
+  window.__slate = {
+    render: render,
+    info: function () { var n = simNow || new Date(); return { tag: tagEl.textContent, day: dayEl.textContent, selected: selected, bg: getComputedStyle(document.body).backgroundColor }; },
+    setDate: function (y, m, d) { simNow = new Date(y, m - 1, d, 12, 0, 0); render(); },
+    compute: function (y, m, d) { var x = new Date(y, m - 1, d, 12); return { tag: tagFor(x), day: dayText(x) }; },
+    sync: function () { return { active: syncActive, beats: beats.slice(), audioState: audioCtx ? audioCtx.state : null, t0: t0, now: audioCtx ? audioCtx.currentTime : null }; },
+    pixel: function (fx, fy) { var d = ctx2d.getImageData(Math.round(cv.width * fx), Math.round(cv.height * fy), 1, 1).data; return [d[0], d[1], d[2]]; }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
