@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0f1a">
+<meta name="format-detection" content="telephone=no">
+<title>Suuntapyörä</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b0f1a; color: #fff;
+    overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  body { position: fixed; inset: 0; overflow: hidden; }
+
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 22px;
+    padding: calc(env(safe-area-inset-top, 0px) + 20px) calc(env(safe-area-inset-right, 0px) + 24px)
+             calc(env(safe-area-inset-bottom, 0px) + 20px) calc(env(safe-area-inset-left, 0px) + 24px); }
+
+  h1 { margin: 0; font-size: 40px; font-weight: 900; letter-spacing: 0.01em; line-height: 1.05; }
+
+  #wheelWrap { position: relative; flex: 0 0 auto; width: min(88vw, 54dvh, 520px); aspect-ratio: 1 / 1; }
+  #wheel { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation;
+    filter: drop-shadow(0 10px 28px rgba(0,0,0,.55)); }
+  #pointer { position: absolute; left: 50%; top: -3%; width: 11%; transform: translateX(-50%); pointer-events: none;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+
+  #panel { display: flex; flex-direction: column; align-items: center; gap: 20px; width: 100%; max-width: 520px; }
+
+  button { appearance: none; -webkit-appearance: none; border: 0; background: #e30613; color: #fff;
+    font-family: inherit; font-weight: 900; font-size: 30px; line-height: 1; border-radius: 999px;
+    min-height: 68px; min-width: 240px; padding: 16px 44px; cursor: pointer; touch-action: manipulation;
+    box-shadow: 0 6px 20px rgba(227,6,19,.35); }
+  button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+  button:active:not(:disabled) { transform: scale(.97); }
+
+  #result { width: 100%; background: #fff; color: #0b0f1a; border-radius: 22px; padding: 20px 22px 22px;
+    display: none; flex-direction: column; align-items: center; gap: 14px; }
+  #result.on { display: flex; animation: pop .35s ease-out; }
+  @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #resultTitle { font-size: 38px; font-weight: 900; line-height: 1.1; }
+  #resultTitle .abbr { color: #e30613; }
+  .tip { font-size: 21px; font-weight: 700; line-height: 1.3; }
+  .tip + .tip { padding-top: 12px; border-top: 2px solid rgba(11,15,26,.12); width: 100%; }
+
+  #hint { font-size: 22px; font-weight: 700; opacity: .8; }
+
+  /* Landscape (e.g. iPhone 16 Pro Max 956×440): wheel left, controls and result right */
+  @media (orientation: landscape) {
+    #app { flex-direction: row; gap: 5vw; }
+    h1 { display: none; }
+    #wheelWrap { width: min(80dvh, 42vw); }
+    #panel { width: 46vw; max-width: 480px; gap: 16px; }
+    button { font-size: 26px; min-height: 58px; }
+    #resultTitle { font-size: 32px; }
+    .tip { font-size: 19px; }
+    #result { padding: 16px 20px 18px; gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Suuntapyörä</h1>
+  <div id="wheelWrap">
+    <canvas id="wheel" aria-label="Suuntapyörä"></canvas>
+    <svg id="pointer" viewBox="0 0 60 70" aria-hidden="true">
+      <path d="M4 4 H56 L30 66 Z" fill="#ff2a2a" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div id="panel">
+    <div id="result" role="status" aria-live="polite">
+      <div id="resultTitle"></div>
+      <div class="tip">Ota tämänhetkisestä aloituspisteestä Google Maps -linkki talteen.</div>
+      <div class="tip">Kun linnunsuora kävelyveto loppuu, ota myös siitä Google Maps -linkki talteen.</div>
+    </div>
+    <div id="hint">Paina pyörää tai nappia pyörittääksesi</div>
+    <button type="button" id="spinBtn">Pyöritä</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // Compass order, clockwise from north.
+  var DIRS = [
+    { fi: 'Pohjoinen', ab: 'N'  },
+    { fi: 'Koillinen', ab: 'NE' },
+    { fi: 'Itä',       ab: 'E'  },
+    { fi: 'Kaakko',    ab: 'SE' },
+    { fi: 'Etelä',     ab: 'S'  },
+    { fi: 'Lounas',    ab: 'SW' },
+    { fi: 'Länsi',     ab: 'W'  },
+    { fi: 'Luode',     ab: 'NW' }
+  ];
+  var N = DIRS.length, SEG = Math.PI * 2 / N;
+  var COLORS = ['#ffffff', '#e9edf5'];
+  var CARDINALS = '#e30613';
+
+  var canvas = document.getElementById('wheel');
+  var ctx = canvas.getContext('2d');
+  var btn = document.getElementById('spinBtn');
+  var result = document.getElementById('result');
+  var resultTitle = document.getElementById('resultTitle');
+  var hint = document.getElementById('hint');
+
+  var rotation = 0;      // wheel rotation in radians, clockwise positive
+  var spinning = false;
+  var lastResult = -1;
+  var size = 0;
+
+  function rand() {
+    if (window.crypto && crypto.getRandomValues) {
+      var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296;
+    }
+    return Math.random();
+  }
+  function norm(a) { a = a % (Math.PI * 2); return a < 0 ? a + Math.PI * 2 : a; }
+
+  // Which sector is under the pointer (top) for a given rotation.
+  function sectorAtPointer(rot) {
+    var local = norm(-rot);            // wheel-local angle at the top
+    return Math.floor(norm(local + SEG / 2) / SEG) % N;
+  }
+
+  function resize() {
+    var r = canvas.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    size = Math.round(r.width);
+    canvas.width = Math.round(size * dpr); canvas.height = Math.round(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    if (!size) return;
+    var c = size / 2, R = c - size * 0.025;
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate(rotation);
+    for (var i = 0; i < N; i++) {
+      var mid = i * SEG - Math.PI / 2; // sector i centred at angle mid (canvas coords)
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, R, mid - SEG / 2, mid + SEG / 2);
+      ctx.closePath();
+      ctx.fillStyle = COLORS[i % 2];
+      ctx.fill();
+      ctx.strokeStyle = '#0b0f1a'; ctx.lineWidth = Math.max(1.5, size * 0.005);
+      ctx.stroke();
+    }
+    // outer ring
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.strokeStyle = '#e30613'; ctx.lineWidth = size * 0.022; ctx.stroke();
+
+    for (var j = 0; j < N; j++) {
+      var a = j * SEG - Math.PI / 2;
+      ctx.save();
+      ctx.rotate(a + Math.PI / 2); // text baseline runs outward along the radius
+      var flip = Math.sin(a) > 0.0001; // keep labels on the left half upright
+      if (flip) ctx.rotate(Math.PI);
+      ctx.fillStyle = (j % 2 === 0) ? CARDINALS : '#0b0f1a';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      var nameSize = size * 0.058, abSize = size * 0.062;
+      var nameR = R * 0.70, abR = R * 0.45;
+      ctx.font = '900 ' + nameSize.toFixed(1) + 'px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif';
+      var s = flip ? -1 : 1;
+      ctx.save();
+      ctx.translate(0, -s * nameR); if (flip) { /* already flipped */ }
+      ctx.fillText(DIRS[j].fi, 0, 0);
+      ctx.restore();
+      ctx.font = '900 ' + abSize.toFixed(1) + 'px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif';
+      ctx.fillStyle = '#0b0f1a';
+      ctx.fillText(DIRS[j].ab, 0, -s * abR);
+      ctx.restore();
+    }
+    // hub
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.16, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b0f1a'; ctx.fill();
+    ctx.lineWidth = size * 0.012; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.06, 0, Math.PI * 2);
+    ctx.fillStyle = '#e30613'; ctx.fill();
+    ctx.restore();
+
+    // highlight winning sector subtly
+    if (!spinning && lastResult >= 0) {
+      var m = lastResult * SEG - Math.PI / 2 + rotation;
+      ctx.save(); ctx.translate(c, c);
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.arc(0, 0, R, m - SEG / 2, m + SEG / 2); ctx.closePath();
+      ctx.lineWidth = size * 0.014; ctx.strokeStyle = '#ffd400'; ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function easeOut(t) { return 1 - Math.pow(1 - t, 4); }
+
+  function spin() {
+    if (spinning) return;
+    spinning = true;
+    btn.disabled = true;
+    result.classList.remove('on');
+    hint.style.display = 'none';
+    lastResult = -1;
+
+    var target = Math.floor(rand() * N);             // fair pick among 8
+    var offset = (rand() - 0.5) * SEG * 0.7;         // land within the middle 70 % of the sector
+    // rotation R puts wheel-local angle -R under the pointer; want -R = target*SEG + offset
+    var desired = norm(-(target * SEG + offset));
+    var start = rotation;
+    var turns = 5 + Math.floor(rand() * 3);          // 5–7 full turns
+    var delta = norm(desired - norm(start)) + turns * Math.PI * 2;
+    var duration = 5000 + rand() * 1500;
+    var t0 = performance.now();
+
+    function frame(now) {
+      var t = Math.min(1, (now - t0) / duration);
+      rotation = start + delta * easeOut(t);
+      draw();
+      if (t < 1) { requestAnimationFrame(frame); return; }
+      rotation = norm(start + delta);
+      spinning = false;
+      var idx = sectorAtPointer(rotation);
+      lastResult = idx;
+      draw();
+      showResult(idx);
+      btn.disabled = false;
+      btn.textContent = 'Pyöritä uudelleen';
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function showResult(idx) {
+    resultTitle.innerHTML = 'Suunta: ' + DIRS[idx].fi + ' <span class="abbr">(' + DIRS[idx].ab + ')</span>';
+    result.classList.add('on');
+  }
+
+  btn.addEventListener('click', spin);
+  canvas.addEventListener('click', spin);
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function () { setTimeout(resize, 150); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  resize();
+
+  // Test hook (read-only state)
+  window.__suunta = {
+    sectorAtPointer: function () { return sectorAtPointer(rotation); },
+    state: function () { return { rotation: rotation, spinning: spinning, lastResult: lastResult,
+      shown: result.classList.contains('on') ? resultTitle.textContent : '' }; },
+    dirs: DIRS
+  };
+})();
+</script>
+</body>
+</html>
