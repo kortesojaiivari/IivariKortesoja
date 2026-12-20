@@ -13,12 +13,13 @@
 <title>Suuntapyörä</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b0f1a; color: #fff;
-    overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  html, body { margin: 0; padding: 0; width: 100%; min-height: 100%; background: #0b0f1a; color: #fff;
+    overscroll-behavior-x: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif; }
-  body { position: fixed; inset: 0; overflow: hidden; }
+  html { height: auto; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  body { position: relative; min-height: 100dvh; overflow: visible; }
 
-  #app { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  #app { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; gap: 22px;
     padding: calc(env(safe-area-inset-top, 0px) + 20px) calc(env(safe-area-inset-right, 0px) + 24px)
              calc(env(safe-area-inset-bottom, 0px) + 20px) calc(env(safe-area-inset-left, 0px) + 24px); }
@@ -38,6 +39,8 @@
     min-height: 68px; min-width: 240px; padding: 16px 44px; cursor: pointer; touch-action: manipulation;
     box-shadow: 0 6px 20px rgba(227,6,19,.35); }
   button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+  button.gone { display: none; }
+  #wheel.locked { cursor: default; }
   button:active:not(:disabled) { transform: scale(.97); }
 
   #result { width: 100%; background: #fff; color: #0b0f1a; border-radius: 22px; padding: 20px 22px 22px;
@@ -112,6 +115,7 @@
   var rotation = 0;      // wheel rotation in radians, clockwise positive
   var spinning = false;
   var lastResult = -1;
+  var finished = false;  // after the result is shown, no more spins
   var size = 0;
 
   function rand() {
@@ -202,7 +206,7 @@
   function easeOut(t) { return 1 - Math.pow(1 - t, 4); }
 
   function spin() {
-    if (spinning) return;
+    if (spinning || finished) return;
     spinning = true;
     btn.disabled = true;
     result.classList.remove('on');
@@ -230,8 +234,10 @@
       lastResult = idx;
       draw();
       showResult(idx);
-      btn.disabled = false;
-      btn.textContent = 'Pyöritä uudelleen';
+      finished = true;
+      btn.classList.add('gone');
+      btn.disabled = true;
+      canvas.classList.add('locked');
     }
     requestAnimationFrame(frame);
   }
