@@ -1,5 +1,5 @@
 // SKRIPTIT/valokuvaus-hinnat.js
-// Vain Valokuvaus.html: hinnat + paikkakunta samalla mallilla kuin satakuntavalokuvaus.com
+// Vain Valokuvaus.html: hinnat + paikkakunta
 // (perushinta Kankaanpäästä + matkakulut 0,65 €/km × 2). Muut sivut eivät käytä tätä.
 (function () {
   const basePrices = { h1: 800, h2: 1300, h3: 300, f1: 300, f2: 600, t3: 400 };
@@ -8,7 +8,7 @@
     "Kankaanpää": 0, "Karvia": 30, "Kokemäki": 70, "Merikarvia": 60, "Nakkila": 45,
     "Pomarkku": 20, "Pori": 53, "Rauma": 100, "Siikainen": 35, "Säkylä": 75, "Ulvila": 50
   };
-  const DEFAULT_CITY = "Harjavalta"; // sama oletus kuin satakuntavalokuvaus.com
+  const DEFAULT_CITY = "Harjavalta";
 
   function travelFee(city) { return Math.round((distancesKm[city] || 0) * 0.65 * 2); }
 

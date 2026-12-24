@@ -8,7 +8,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -21,7 +20,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -34,7 +32,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -47,7 +44,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -60,7 +56,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -73,7 +68,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -86,7 +80,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -99,7 +92,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -112,7 +104,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -125,7 +116,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -138,7 +128,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -151,7 +140,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -164,7 +152,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -177,7 +164,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -190,7 +176,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -203,7 +188,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -216,7 +200,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -229,7 +212,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -242,7 +224,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 
@@ -255,7 +236,6 @@ Disallow: /testi123.html
 Disallow: /48HJapan.html
 Disallow: /Japanicountdown.html
 Disallow: /KOMPONENTIT/tiktok-karuselli/esimerkki.html
-Disallow: /SatakuntaValokuvaus/
 Disallow: /IivariKortesoja/
 Disallow: /LUONNOS-BACKUP/
 

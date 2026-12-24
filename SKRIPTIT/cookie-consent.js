@@ -1,5 +1,5 @@
 // SKRIPTIT/cookie-consent.js
-// Yhteinen evästebanneri + suostumuksenhallinta (sama tiedosto iivarikortesoja.media- ja satakuntavalokuvaus.com-sivuilla).
+// Yhteinen evästebanneri + suostumuksenhallinta iivarikortesoja.media-sivustolle.
 //
 // TOIMINTA:
 //  - Seurantaskriptejä (Google Analytics, Microsoft Clarity) EI ladata ennen kuin käyttäjä painaa HYVÄKSY.
@@ -30,7 +30,6 @@
     // Banneri näkyy silti normaalisti, jotta sen toimintaa voi testata.
     var PRODUCTION_HOSTS = [
         'iivarikortesoja.media', 'www.iivarikortesoja.media',
-        'satakuntavalokuvaus.com', 'www.satakuntavalokuvaus.com'
     ];
     var IS_PRODUCTION = location.protocol === 'https:' &&
         PRODUCTION_HOSTS.indexOf((location.hostname || '').toLowerCase()) !== -1;
